@@ -180,6 +180,8 @@ const makeScope = () => {
     errorFlash: false,
     fingerprintMode: false,
     fingerprintErrorSeen: false,
+    fingerprintMiss: false,
+    fingerprintMissTimer: { restart: () => {} },
     shakeAnimation: { restart: () => {} },
     passwordInput: { text: 'secret' },
     I18n: { t: key => key === 'polkit.unlockDrive' ? 'Unlock %1' : key },
@@ -317,6 +319,9 @@ const makeScope = () => {
   flow.supplementaryIsError = true
   s.onSupplementaryIsErrorChanged()
   assert(shakes === 1 && !s.errorFlash, 'a rejected read shakes the reader card and nothing else')
+  assert(s.fingerprintMiss === true, 'a rejected read turns the card red')
+  s.resetSnapshot()
+  assert(s.fingerprintMiss === false, 'a new prompt starts without the red')
   // A stalled shell can get the rejection and the prompt after it before it
   // reads either; the rejection must still show.
   const deferred = []
@@ -333,10 +338,11 @@ const makeScope = () => {
   assert(shakes === 2, 'a rejection overtaken by the next prompt still shakes')
   s.Qt.callLater = fn => fn()
   s.fingerprintMode = false
+  s.fingerprintMiss = false
   flow.supplementaryMessage = 'Sorry, try again.'
   flow.supplementaryIsError = true
   s.onSupplementaryMessageChanged()
-  assert(shakes === 2, 'an error under the password field is not a rejected finger')
+  assert(shakes === 2 && s.fingerprintMiss === false, 'an error under the password field is not a rejected finger')
 }
 JS
 

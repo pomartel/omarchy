@@ -18,7 +18,7 @@ Item {
   property color foreground: Commons.Color.polkit.text
   property color border: Commons.Color.polkit.border
   property color borderError: Commons.Color.polkit.borderError
-  property var borderSpec: Border.surfaceSpec("polkit", errorFlash ? "border-error" : "border", errorFlash ? borderError : border, Math.max(1, Style.space(2)), "border-alpha")
+  property var borderSpec: Border.surfaceSpec("polkit", errorFlash || fingerprintMiss ? "border-error" : "border", errorFlash || fingerprintMiss ? borderError : border, Math.max(1, Style.space(2)), "border-alpha")
   property color scrim: Commons.Color.polkit.scrim
   readonly property int cornerRadius: Style.cornerRadius
   property int contentMargin: Style.spacing.panelPadding
@@ -58,6 +58,9 @@ Item {
   // An error arrived since the messages were last read: the prompt that
   // follows a rejection can land first and would otherwise hide it.
   property bool fingerprintErrorSeen: false
+  // A read the reader just turned down: the border and the icon turn red for
+  // a moment, like a wrong password. Not errorFlash, which ends fingerprintMode.
+  property bool fingerprintMiss: false
   // Lid shut right now — the reader is physically unreachable, so we fall back
   // to the password even when a sensor is enrolled. Refreshed per request.
   property bool laptopClosed: false
@@ -143,6 +146,7 @@ Item {
     responseVisible = false
     failed = false
     errorFlash = false
+    fingerprintMiss = false
     submitted = false
     hideCancel()
     passwordInput.text = ""
@@ -171,7 +175,11 @@ Item {
     var errorSeen = fingerprintErrorSeen
     fingerprintErrorSeen = false
     if (!flow || String(flow.supplementaryMessage || "") === "") return
-    if (fingerprintMode && (errorSeen || flow.supplementaryIsError)) shakeAnimation.restart()
+    if (fingerprintMode && (errorSeen || flow.supplementaryIsError)) {
+      fingerprintMiss = true
+      fingerprintMissTimer.restart()
+      shakeAnimation.restart()
+    }
   }
 
   function queueDrive(device, label) {
@@ -309,6 +317,13 @@ Item {
     errorTimer.restart()
     shakeAnimation.restart()
     Qt.callLater(refocus)
+  }
+
+  Timer {
+    id: fingerprintMissTimer
+    interval: 500
+    repeat: false
+    onTriggered: root.fingerprintMiss = false
   }
 
   Timer {
@@ -511,7 +526,7 @@ Item {
         text: "\udb80\ude37"
         fontFamily: root.fontFamily
         fontSize: Math.round(root.fieldHeight * 0.7)
-        color: root.errorFlash ? Commons.Color.polkit.textError : root.accent
+        color: root.errorFlash || root.fingerprintMiss ? Commons.Color.polkit.textError : root.accent
       }
 
       Row {
@@ -626,7 +641,7 @@ Item {
         return panel.width > 0 ? Math.min(naturalWidth, Math.max(0, panel.width - Style.gapsOut * 2)) : naturalWidth
       }
       height: Math.max(Style.space(28), justificationLines.implicitHeight + Style.space(root.labelProgram !== "" ? 16 : 10))
-      anchors.horizontalCenter: card.horizontalCenter
+      anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: card.top
       anchors.bottomMargin: Style.space(10)
       radius: root.cornerRadius
@@ -691,7 +706,7 @@ Item {
       opacity: shown
       width: Math.ceil(cancelText.implicitWidth) + Style.space(24)
       height: Math.max(Style.space(28), Math.ceil(cancelText.implicitHeight) + Style.space(10))
-      anchors.horizontalCenter: card.horizontalCenter
+      anchors.horizontalCenter: parent.horizontalCenter
       anchors.top: card.bottom
       anchors.topMargin: Style.space(10)
       radius: root.cornerRadius

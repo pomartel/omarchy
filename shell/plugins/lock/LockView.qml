@@ -16,6 +16,9 @@ Item {
   property bool fingerprintUnavailable: false
   property bool fingerprintReady: true
   property int fingerprintRejections: 0
+  // A touch the reader turned down: the field border and the icon turn red
+  // for a moment, like a wrong password does to the border.
+  property bool fingerprintMiss: false
   property bool authenticatingPassword: false
   property string failureMessage: ""
   property int failedAttempts: 0
@@ -42,7 +45,7 @@ Item {
     : 1
   readonly property bool showPasswordCursor: inputEnabled && !authenticatingPassword && failureMessage.length === 0
   readonly property bool errorState: failureMessage.length > 0
-  readonly property var inputBorderSpec: errorState
+  readonly property var inputBorderSpec: errorState || fingerprintMiss
     ? Border.surfaceSpec("lock", "border-error", Commons.Color.lock.borderError, root.outlineThickness, "border-alpha")
     : Border.surfaceSpec("lock", "border-active", Commons.Color.lock.borderActive, root.outlineThickness, "border-alpha")
 
@@ -97,7 +100,22 @@ Item {
   }
 
   onFailedAttemptsChanged: shakeOnFailure(failedAttempts)
-  onFingerprintRejectionsChanged: shakeOnFailure(fingerprintRejections)
+  onFingerprintRejectionsChanged: {
+    shakeOnFailure(fingerprintRejections)
+    if (viewReady && fingerprintRejections > 0) {
+      fingerprintMiss = true
+      fingerprintMissTimer.restart()
+    } else {
+      fingerprintMissTimer.stop()
+      fingerprintMiss = false
+    }
+  }
+
+  Timer {
+    id: fingerprintMissTimer
+    interval: 500
+    onTriggered: root.fingerprintMiss = false
+  }
   onInputEnabledChanged: {
     if (inputEnabled) Qt.callLater(forcePasswordFocus)
   }
@@ -274,7 +292,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         visible: root.fingerprintConfigured
         text: root.fingerprintUnavailable ? "󰺱" : "󰈷"
-        color: root.fingerprintUnavailable ? Commons.Color.lock.textError : Commons.Color.lock.placeholder
+        color: root.fingerprintUnavailable || root.fingerprintMiss ? Commons.Color.lock.textError : Commons.Color.lock.placeholder
         opacity: root.fingerprintUnavailable || root.fingerprintReady ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic } }
         font.family: Style.font.family

@@ -120,6 +120,26 @@ ShellRoot {
           }
         }
 
+        if (indicator) {
+          // A touch the reader turns down flashes the border and the icon
+          // red; a wrong password reddens the border only.
+          view.fingerprintUnavailable = false
+          view.fingerprintReady = true
+          var calmColor = String(indicator.color)
+          var calmBorder = JSON.stringify(view.inputBorderSpec)
+          view.fingerprintRejections = 1
+          root.assertTrue(String(indicator.color) !== calmColor, "a rejected touch reddens the fingerprint icon")
+          root.assertTrue(JSON.stringify(view.inputBorderSpec) !== calmBorder, "a rejected touch reddens the field border")
+          var missBorder = JSON.stringify(view.inputBorderSpec)
+          view.fingerprintRejections = 0
+          root.assertTrue(String(indicator.color) === calmColor, "the icon calms down when the rejections reset")
+
+          view.failureMessage = "Authentication failed"
+          root.assertTrue(JSON.stringify(view.inputBorderSpec) === missBorder, "a rejected touch and a wrong password share the error border")
+          root.assertTrue(String(indicator.color) === calmColor, "a wrong password leaves the fingerprint icon alone")
+          view.failureMessage = ""
+        }
+
         view.destroy()
       } catch (error) {
         root.fail("lock fingerprint indicator fixture threw: " + error)
